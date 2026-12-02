@@ -94,6 +94,11 @@ where
         }
     }
 
+    /// The number of levels pushed on top of the first one
+    pub(super) fn level(&self) -> usize {
+        self.added.len()
+    }
+
     pub(super) fn get_by_left(&self, left: &L) -> Option<&R> {
         self.map.get_by_left(left)
     }
