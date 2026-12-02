@@ -107,6 +107,25 @@ fn unsat_bool_contradiction() {
     ));
 }
 
+/// `and` and `or` take a single argument, which cvc5 does not: `(and b)` and `(or b)` are `b`.
+#[test]
+fn one_operand_and_or() {
+    assert!(!check_sat(
+        "(set-logic QF_UF)
+         (declare-const p Bool)
+         (assert (and p))
+         (assert (or (not p)))
+         (check-sat)"
+    ));
+    assert!(check_sat(
+        "(set-logic QF_UF)
+         (declare-const p Bool)
+         (declare-const q Bool)
+         (assert (= (and p) (or q)))
+         (assert (not q))
+         (check-sat)"
+    ));
+}
 #[test]
 fn sat_ite() {
     assert!(check_sat(
