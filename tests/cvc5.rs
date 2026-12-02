@@ -174,6 +174,52 @@ fn sat_bv_extract() {
     ));
 }
 
+// ── String constant tests ────────────────────────────────────
+
+/// A tab and a non-ASCII character in a string constant reach cvc5 as themselves.
+#[test]
+fn string_constant_tab_and_non_ascii() {
+    assert!(check_sat(
+        "(set-logic QF_SLIA)
+         (declare-const s String)
+         (assert (= s \"a\té\"))
+         (assert (= (str.len s) 3))
+         (assert (= (str.to_code (str.at s 1)) 9))
+         (assert (= (str.to_code (str.at s 2)) 233))
+         (check-sat)"
+    ));
+}
+
+/// A backslash in a string constant stays a backslash: in SMT-LIB, `"\u{e9}"` is six characters.
+#[test]
+fn string_constant_backslash_is_not_an_escape() {
+    assert!(check_sat(
+        "(set-logic QF_SLIA)
+         (declare-const s String)
+         (assert (= s \"\\u{e9}\"))
+         (assert (= (str.len s) 6))
+         (assert (= (str.at s 0) \"\\\"))
+         (check-sat)"
+    ));
+}
+
+/// A character beyond cvc5's alphabet, which ends at U+2FFFF, is an error.
+#[test]
+fn string_constant_beyond_u_2ffff_is_an_error() {
+    let mut ctx = Context::new();
+    let cmds = UntypedAst
+        .parse_script_str("(set-logic QF_S) (assert (= \"\u{E0001}\" \"\"))")
+        .unwrap()
+        .type_check(&mut ctx)
+        .unwrap();
+    let tm = TermManager::new();
+    let solver = Solver::new(&tm);
+    let mut env = Cvc5Env::new(&tm, &mut ctx);
+    let mut es = Cvc5EnvSolver::new(&mut env, &solver);
+    cmds[0].to_cvc5(&mut es).unwrap();
+    assert!(cmds[1].to_cvc5(&mut es).is_err());
+}
+
 // ── Uninterpreted function tests ─────────────────────────────
 
 #[test]
