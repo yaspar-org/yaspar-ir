@@ -436,6 +436,68 @@ fn named_annotation_registers_global() {
     }
 }
 
+// ── Binders sharing a local ──────────────────────────────────
+
+/// Two quantifiers that bind one local over one shared body: `forall w. Q` and `exists w. Q`,
+/// with `Q = exists x. x = w`. The second is built from the first's binding and body, as a
+/// substitution or a rewrite can do.
+#[test]
+fn two_quantifiers_bind_one_local() {
+    use yaspar_ir::ast::{ACommand, ATerm, Repr, TermAllocator};
+    let mut ctx = Context::new();
+    let cmds = UntypedAst
+        .parse_script_str("(set-logic ALL) (assert (forall ((w Int)) (exists ((x Int)) (= x w))))")
+        .unwrap()
+        .type_check(&mut ctx)
+        .unwrap();
+    let ACommand::Assert(forall) = cmds[1].repr() else {
+        panic!("not an assertion")
+    };
+    let ATerm::Forall(vs, body) = forall.repr() else {
+        panic!("not a forall")
+    };
+    let exists = ctx.allocate_term(ATerm::Exists(vs.clone(), body.clone()));
+    let mut tm = TermManager::new();
+    let mut solver = Solver::new(&tm);
+    let mut env = Cvc5Env::new(&mut tm, &mut ctx);
+    cmds[0]
+        .to_cvc5(&mut Cvc5EnvSolver::new(&mut env, &mut solver))
+        .unwrap();
+    for t in [forall, &exists] {
+        let ct = t.to_cvc5(&mut env).unwrap();
+        solver.assert_formula(ct).unwrap();
+    }
+    assert!(solver.check_sat().unwrap().is_sat());
+}
+
+/// A quantifier that binds a defined function's parameter over the function's body.
+#[test]
+fn quantifier_binds_a_function_parameter() {
+    use yaspar_ir::ast::{ACommand, ATerm, Repr, TermAllocator};
+    let mut ctx = Context::new();
+    let cmds = UntypedAst
+        .parse_script_str(
+            "(set-logic ALL) (define-fun f ((n Int)) Bool (exists ((x Int)) (= x n)))",
+        )
+        .unwrap()
+        .type_check(&mut ctx)
+        .unwrap();
+    let ACommand::DefineFun(fd) = cmds[1].repr() else {
+        panic!("not a define-fun")
+    };
+    let forall = ctx.allocate_term(ATerm::Forall(fd.vars.clone(), fd.body.clone()));
+    let mut tm = TermManager::new();
+    let mut solver = Solver::new(&tm);
+    let mut env = Cvc5Env::new(&mut tm, &mut ctx);
+    let mut es = Cvc5EnvSolver::new(&mut env, &mut solver);
+    for cmd in &cmds {
+        cmd.to_cvc5(&mut es).unwrap();
+    }
+    let ct = forall.to_cvc5(&mut env).unwrap();
+    solver.assert_formula(ct).unwrap();
+    assert!(solver.check_sat().unwrap().is_sat());
+}
+
 /// Parametric datatypes should translate correctly via mk_param_sort.
 #[test]
 fn parametric_datatype() {

@@ -237,3 +237,40 @@ fn test_reset_with_fresh_solver() {
         r => panic!("unexpected result {r:?}"),
     }
 }
+
+/// A quantifier's variable follows the assertion levels: after a `pop` or a `reset-assertions`,
+/// the same quantifier over a sort declared again binds a variable of the new sort.
+#[test]
+fn test_bound_variables_follow_pop_and_reset_assertions() {
+    use yaspar_ir::ast::{ACommand, Repr};
+    let mut ctx = Context::new();
+    let cmds = tc(
+        &mut ctx,
+        "(set-logic ALL)
+         (push 1)
+         (declare-sort U 0)
+         (declare-const k U)
+         (assert (exists ((x U)) (= x k)))
+         (pop 1)
+         (declare-sort U 0)
+         (declare-const k U)
+         (reset-assertions)
+         (declare-sort U 0)
+         (declare-const k U)",
+    );
+    let ACommand::Assert(exists) = cmds[4].repr() else {
+        panic!("not an assertion")
+    };
+    let mut tm = TermManager::new();
+    let mut solver = Solver::new(&tm);
+    let mut env = Cvc5Env::new(&mut tm, &mut ctx);
+    for range in [0..8, 8..11] {
+        let mut es = Cvc5EnvSolver::new(&mut env, &mut solver);
+        for cmd in &cmds[range] {
+            cmd.to_cvc5(&mut es).unwrap();
+        }
+        let ct = exists.to_cvc5(&mut env).unwrap();
+        solver.assert_formula(ct).unwrap();
+        assert!(solver.check_sat().unwrap().is_sat());
+    }
+}

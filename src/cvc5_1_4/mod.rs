@@ -299,6 +299,13 @@ pub struct Cvc5Env<'tm, Ctx, D: Dialect = DefaultDialect> {
     globals: ScopedMap<Str, CTerm>,
     /// Forward-direction local (bound) variables, keyed by their yaspar-ir local id.
     locals: HashMap<LocalId, WithPattern>,
+    /// The cvc5 variable made for each local a quantifier or a function definition binds, so that
+    /// every binder of one local binds the same variable. The term cache does not know about
+    /// binders: a body translated under one binder of a local is reused under any other binder of
+    /// it, so a fresh variable per binder would leave the cached body's variable free. The
+    /// variables follow the assertion levels, like the caches, so that a sort declared again
+    /// after a `pop` gets variables of its own.
+    binder_vars: ScopedMap<LocalId, CTerm>,
     /// Stack of bound-variable lists for scope management in quantifiers and match arms (forward direction).
     scope_stack: Vec<Vec<CTerm>>,
     /// Cached sort-parameter substitutions for parametric datatype match translation.
@@ -333,6 +340,7 @@ where
             sort: ScopedMap::new(),
             globals: ScopedMap::new(),
             locals: HashMap::new(),
+            binder_vars: ScopedMap::new(),
             scope_stack: vec![],
             sort_subst_map: ScopedMap::new(),
             locals_from: HashMap::new(),
@@ -393,6 +401,7 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
         self.sort.push(n);
         self.globals.push(n);
         self.sort_subst_map.push(n);
+        self.binder_vars.push(n);
     }
 
     /// Pop the top `n` assertion levels, mirroring `pop` on the solver: everything declared or
@@ -410,6 +419,7 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
         self.sort.pop(n);
         self.globals.pop(n);
         self.sort_subst_map.pop(n);
+        self.binder_vars.pop(n);
         Ok(())
     }
 
@@ -421,6 +431,7 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
         self.sort_cache = ScopedBiCache::new();
         self.term_cache = ScopedBiCache::new();
         self.sort_subst_map = ScopedMap::new();
+        self.binder_vars = ScopedMap::new();
         if self.global_declarations {
             self.named_assertions.pop_all();
             self.sort.pop_all();
@@ -2470,8 +2481,15 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
     fn bind_vars(&mut self, vars: &[VarBinding<Str, Sort>]) -> Res<()> {
         let mut bound = Vec::with_capacity(vars.len());
         for v in vars {
-            let cs = v.2.to_cvc5(self)?;
-            let bv = self.tm.mk_var(cs, &v.0).res()?;
+            let bv = match self.binder_vars.get(&v.1) {
+                Some(bv) => bv.clone(),
+                None => {
+                    let cs = v.2.to_cvc5(self)?;
+                    let bv = self.tm.mk_var(cs, &v.0).res()?;
+                    self.binder_vars.insert(v.1, bv.clone());
+                    bv
+                }
+            };
             self.locals.insert(v.1, bv.clone().into());
             bound.push(bv);
         }
