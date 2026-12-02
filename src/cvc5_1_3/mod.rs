@@ -2289,7 +2289,7 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
                 }
             }
             Decimal(d) => Ok(self.tm.mk_real_from_str(&d.to_string()).into()),
-            String(s) => Ok(self.tm.mk_string(s, false).into()),
+            String(s) => Ok(self.tm.mk_string(&cvc5_string_escapes(s)?, true).into()),
             Binary(bytes, len) => {
                 let bits = binary_to_string(bytes, *len);
                 let w: u32 = (*len)
@@ -2916,4 +2916,26 @@ where
             }
         }
     }
+}
+
+/// A string constant's characters as SMT-LIB `\u{X}` escapes, for `mk_string(.., true)`.
+///
+/// A [`Constant::String`](alg::Constant::String) holds its characters as they are, but
+/// `mk_string(s, false)` takes only printable ASCII: cvc5 refuses anything else, e.g. a tab or `é`
+/// ("Illegal string character"). Escaping every character, backslashes included, keeps the value
+/// as it is. cvc5's alphabet, like the Unicode Strings theory's, ends at `0x2FFFF`, so a character
+/// beyond it is an error.
+fn cvc5_string_escapes(s: &str) -> Res<String> {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(s.len() * 6);
+    for c in s.chars() {
+        let cp = u32::from(c);
+        if cp > 0x2FFFF {
+            return Err(format!(
+                "string character U+{cp:X} is beyond the largest code point of cvc5's strings, U+2FFFF"
+            ));
+        }
+        write!(out, "\\u{{{cp:x}}}").unwrap();
+    }
+    Ok(out)
 }
