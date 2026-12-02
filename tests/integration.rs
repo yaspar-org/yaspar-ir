@@ -750,6 +750,35 @@ fn test_datatype13() {
     );
 }
 
+/// `S0` is `Int` and each `Si` is `(Array Si-1 Si-1)`: `levels + 1` sorts, but 2^`levels` paths
+/// through the last one.
+fn shared_sort_script(levels: usize) -> String {
+    let mut s = String::from("(define-sort S0 () Int)");
+    for i in 1..=levels {
+        s += &format!(" (define-sort S{i} () (Array S{} S{}))", i - 1, i - 1);
+    }
+    s
+}
+
+/// Type checking an application whose argument has a shared sort visits each subsort once: a
+/// declared function's, and a parametric constructor's, whose parameter is instantiated with it.
+#[test]
+fn test_application_over_a_shared_sort() {
+    for app in [
+        "(declare-fun f (S40) Bool) (assert (f x))",
+        "(declare-datatype D (par (T) ((mk (fld T))))) (assert (= (fld (mk x)) x))",
+    ] {
+        let mut context = Context::new();
+        context.ensure_logic();
+        let script = format!("{} (declare-const x S40) {app}", shared_sort_script(40));
+        UntypedAst
+            .parse_script_str(&script)
+            .unwrap()
+            .type_check(&mut context)
+            .unwrap();
+    }
+}
+
 #[test]
 fn test_bv1() {
     let mut context = Context::new();

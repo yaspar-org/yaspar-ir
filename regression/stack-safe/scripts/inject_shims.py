@@ -251,12 +251,12 @@ FILE_SHIMS = {
         eval_bv_len(e, &[])
     }
 """),
-    "src/raw/tc/unif.rs": shim(["sort_unification", "apply_subst"], """
+    "src/raw/tc/unif.rs": shim(["sort_unification_shared", "apply_subst_shared"], """
     pub(crate) fn unify(subst: &mut SortSubst, expected: &Sort, ground: &Sort) -> TC<bool> {
-        sort_unification(subst, expected, ground)
+        sort_unification_shared(subst, expected, ground, &mut HashSet::new())
     }
     pub(crate) fn apply<A: HasArenaAlt>(arena: &mut A, subst: &SortSubst, s: &Sort) -> Sort {
-        apply_subst(arena, subst, s)
+        apply_subst_shared(arena, subst, s, &mut HashMap::new())
     }
 """),
     # `Display` / `StructuredPrint::print`: a document, then its rendering
