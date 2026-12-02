@@ -2223,11 +2223,12 @@ impl<'tm, Ctx, D: Dialect> TermRecursor<Str, Sort, Term> for Cvc5Env<'tm, Ctx, D
         _ts: &[Term],
         ts_rec: Vec<WithPattern>,
     ) -> Res<WithPattern> {
-        Ok(self
-            .tm
-            .mk_term(Kind::And, &to_term_vec(ts_rec))
-            .res()?
-            .into())
+        let mut ts = to_term_vec(ts_rec);
+        // `(and b)` is `b`: cvc5 refuses an AND with fewer than two children
+        if ts.len() == 1 {
+            return Ok(ts.pop().unwrap().into());
+        }
+        Ok(self.tm.mk_term(Kind::And, &ts).res()?.into())
     }
 
     fn on_or(
@@ -2236,11 +2237,12 @@ impl<'tm, Ctx, D: Dialect> TermRecursor<Str, Sort, Term> for Cvc5Env<'tm, Ctx, D
         _ts: &[Term],
         ts_rec: Vec<WithPattern>,
     ) -> Res<WithPattern> {
-        Ok(self
-            .tm
-            .mk_term(Kind::Or, &to_term_vec(ts_rec))
-            .res()?
-            .into())
+        let mut ts = to_term_vec(ts_rec);
+        // `(or b)` is `b`: cvc5 refuses an OR with fewer than two children
+        if ts.len() == 1 {
+            return Ok(ts.pop().unwrap().into());
+        }
+        Ok(self.tm.mk_term(Kind::Or, &ts).res()?.into())
     }
 
     fn on_xor(
