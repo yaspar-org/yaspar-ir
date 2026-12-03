@@ -289,6 +289,14 @@ pub struct Cvc5Env<'tm, Ctx, D: Dialect = DefaultDialect> {
     globals: ScopedMap<Str, CTerm<'tm>>,
     /// Forward-direction local (bound) variables, keyed by their yaspar-ir local id.
     locals: HashMap<LocalId, WithPattern<'tm>>,
+    /// The cvc5 variable of each local that a quantifier, a function definition or a match pattern
+    /// binds, keyed with its cvc5 sort, so that every binder of the local binds the same variable.
+    /// A term translates the same wherever it occurs only if its locals do, and the term cache
+    /// relies on that: a rewrite such as `let_elim` rebuilds a binder of the same local over
+    /// sub-terms it shares with the original, which the cache returns as translated under the
+    /// original binder. A fresh variable per binder would leave those sub-terms' variable unbound.
+    /// The variables follow the assertion levels, like the caches.
+    binder_vars: ScopedMap<(LocalId, CSort<'tm>), CTerm<'tm>>,
     /// Stack of bound-variable lists for scope management in quantifiers and match arms (forward direction).
     scope_stack: Vec<Vec<CTerm<'tm>>>,
     /// Cached sort-parameter substitutions for parametric datatype match translation.
@@ -323,6 +331,7 @@ where
             sort: ScopedMap::new(),
             globals: ScopedMap::new(),
             locals: HashMap::new(),
+            binder_vars: ScopedMap::new(),
             scope_stack: vec![],
             sort_subst_map: ScopedMap::new(),
             locals_from: HashMap::new(),
@@ -389,6 +398,7 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
         self.sort.push(n);
         self.globals.push(n);
         self.sort_subst_map.push(n);
+        self.binder_vars.push(n);
     }
 
     /// Pop the top `n` assertion levels, mirroring `pop` on the solver: everything declared or
@@ -406,6 +416,7 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
         self.sort.pop(n);
         self.globals.pop(n);
         self.sort_subst_map.pop(n);
+        self.binder_vars.pop(n);
         Ok(())
     }
 
@@ -417,6 +428,7 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
         self.sort_cache = ScopedBiCache::new();
         self.term_cache = ScopedBiCache::new();
         self.sort_subst_map = ScopedMap::new();
+        self.binder_vars = ScopedMap::new();
         if self.global_declarations {
             self.named_assertions.pop_all();
             self.sort.pop_all();
@@ -1977,13 +1989,14 @@ impl<'tm, Ctx, D: Dialect> TermRecursor<Str, Sort, Term> for Cvc5Env<'tm, Ctx, D
             };
             self.sort_subst_map.insert(scrutinee.clone(), subst);
         }
-        let subst = self.sort_subst_map.get(scrutinee).unwrap();
+        // cloned, since the pattern variables are made through `self`
+        let subst = self.sort_subst_map.get(scrutinee).unwrap().clone();
         match &cases[case_idx].pattern {
             Pattern::Wildcard(v) => {
                 let pv = match v {
                     None => self.tm.mk_anonymous_var(scr_sort.clone()),
                     Some((name, id)) => {
-                        let v = self.tm.mk_var(scr_sort.clone(), name);
+                        let v = self.binder_var(*id, name, scr_sort.clone());
                         self.locals.insert(*id, v.clone().into());
                         v
                     }
@@ -1998,12 +2011,12 @@ impl<'tm, Ctx, D: Dialect> TermRecursor<Str, Sort, Term> for Cvc5Env<'tm, Ctx, D
                 let mut pattern_args = Vec::new();
                 for (i, arg) in arguments.iter().enumerate() {
                     let mut sel_sort = ctor.selector(i).codomain_sort();
-                    if let Some((params, inst)) = subst {
+                    if let Some((params, inst)) = &subst {
                         sel_sort = sel_sort.substitute_sorts(params, inst);
                     }
                     let pv = match arg {
                         Some((name, id)) => {
-                            let bv = self.tm.mk_var(sel_sort, name);
+                            let bv = self.binder_var(*id, name, sel_sort);
                             self.locals.insert(*id, bv.clone().into());
                             bv
                         }
@@ -2421,12 +2434,23 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
         }
     }
 
+    /// The cvc5 variable that binds local `id` at `sort`, made on first use: see `binder_vars`.
+    fn binder_var(&mut self, id: LocalId, name: &str, sort: CSort<'tm>) -> CTerm<'tm> {
+        let key = (id, sort);
+        if let Some(v) = self.binder_vars.get(&key) {
+            return v.clone();
+        }
+        let v = self.tm.mk_var(key.1.clone(), name);
+        self.binder_vars.insert(key, v.clone());
+        v
+    }
+
     /// Translate sorted variable bindings into cvc5 bound variables, inserting them into `locals`.
     fn bind_vars(&mut self, vars: &[VarBinding<Str, Sort>]) -> Res<()> {
         let mut bound = Vec::with_capacity(vars.len());
         for v in vars {
             let cs = v.2.to_cvc5(self)?;
-            let bv = self.tm.mk_var(cs, &v.0);
+            let bv = self.binder_var(v.1, &v.0, cs);
             self.locals.insert(v.1, bv.clone().into());
             bound.push(bv);
         }

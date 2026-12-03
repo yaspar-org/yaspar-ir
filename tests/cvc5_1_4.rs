@@ -503,6 +503,123 @@ fn named_annotation_registers_global() {
     }
 }
 
+// ── Binders of one local in two terms ────────────────────────
+
+/// Translate the last assertion of `script` and then `rewrite` of it into one environment, and
+/// return the solver's answer for the rewritten term alone. The rewrite rebuilds binders of the
+/// same locals over sub-terms it shares with the original, as `let_elim` does, so the translation
+/// of the original must not leak into the rewritten term's.
+fn check_rewrite_after_original(
+    script: &str,
+    rewrite: impl FnOnce(&yaspar_ir::ast::Term, &mut Context) -> yaspar_ir::ast::Term,
+) -> String {
+    use yaspar_ir::ast::{ACommand, Repr};
+    let mut ctx = Context::new();
+    let cmds = UntypedAst
+        .parse_script_str(script)
+        .unwrap()
+        .type_check(&mut ctx)
+        .unwrap();
+    let Some((last, decls)) = cmds.split_last() else {
+        panic!("empty script")
+    };
+    let ACommand::Assert(original) = last.repr() else {
+        panic!("the last command is not an assertion")
+    };
+    let rewritten = rewrite(original, &mut ctx);
+    let mut tm = TermManager::new();
+    let mut solver = Solver::new(&tm);
+    let mut env = Cvc5Env::new(&mut tm, &mut ctx);
+    let mut es = Cvc5EnvSolver::new(&mut env, &mut solver);
+    for cmd in decls {
+        cmd.to_cvc5(&mut es).unwrap();
+    }
+    original.to_cvc5(&mut env).unwrap();
+    let ct = rewritten.to_cvc5(&mut env).unwrap();
+    solver.assert_formula(ct).unwrap();
+    solver.check_sat().unwrap().to_string()
+}
+
+/// `let_elim` keeps the quantifier's binding and shares the let-free conjunct with the original,
+/// so both terms bind `w` over `(exists ((x Int)) (= x w))`.
+#[test]
+fn let_elim_rebuilds_a_quantifier() {
+    use yaspar_ir::ast::LetElim;
+    let r = check_rewrite_after_original(
+        "(set-logic ALL)
+         (assert (forall ((w Int))
+                   (and (exists ((x Int)) (= x w))
+                        (let ((y 1)) (or (= y w) (not (= y w)))))))",
+        |t, ctx| t.let_elim(ctx),
+    );
+    assert_eq!(r, "sat");
+}
+
+/// The same with a match arm: both terms bind `h` over `(exists ((x Int)) (and (= x h) (> x 5)))`,
+/// which is false for `h = 0`. Were the shared conjunct's `h` the original's, it would not be
+/// bound by the rewritten arm and the solver could pick it freely.
+#[test]
+fn let_elim_rebuilds_a_match_arm() {
+    use yaspar_ir::ast::LetElim;
+    let r = check_rewrite_after_original(
+        "(set-logic ALL)
+         (declare-datatypes ((L 0)) (((nil) (cons (hd Int) (tl L)))))
+         (declare-const l L)
+         (assert (= l (cons 0 nil)))
+         (assert (match l
+                   ((nil true)
+                    ((cons h r) (and (exists ((x Int)) (and (= x h) (> x 5)))
+                                     (let ((y 1)) (> y 0)))))))",
+        |t, ctx| t.let_elim(ctx),
+    );
+    assert_eq!(r, "unsat");
+}
+
+/// A quantifier built from another's binding and body binds the same local over the same body.
+#[test]
+fn quantifier_built_from_another() {
+    use yaspar_ir::ast::{ATerm, Repr, TermAllocator};
+    let r = check_rewrite_after_original(
+        "(set-logic ALL)
+         (assert (forall ((w Int)) (exists ((x Int)) (= x w))))",
+        |t, ctx| {
+            let ATerm::Forall(vs, body) = t.repr() else {
+                panic!("not a forall")
+            };
+            ctx.allocate_term(ATerm::Exists(vs.clone(), body.clone()))
+        },
+    );
+    assert_eq!(r, "sat");
+}
+
+/// A quantifier over a defined function's parameters and body binds the parameters' locals.
+#[test]
+fn quantifier_over_a_function_body() {
+    use yaspar_ir::ast::{ACommand, ATerm, Repr, TermAllocator};
+    let mut ctx = Context::new();
+    let cmds = UntypedAst
+        .parse_script_str(
+            "(set-logic ALL) (define-fun f ((n Int)) Bool (exists ((x Int)) (= x n)))",
+        )
+        .unwrap()
+        .type_check(&mut ctx)
+        .unwrap();
+    let ACommand::DefineFun(fd) = cmds[1].repr() else {
+        panic!("not a define-fun")
+    };
+    let forall = ctx.allocate_term(ATerm::Forall(fd.vars.clone(), fd.body.clone()));
+    let mut tm = TermManager::new();
+    let mut solver = Solver::new(&tm);
+    let mut env = Cvc5Env::new(&mut tm, &mut ctx);
+    let mut es = Cvc5EnvSolver::new(&mut env, &mut solver);
+    for cmd in &cmds {
+        cmd.to_cvc5(&mut es).unwrap();
+    }
+    let ct = forall.to_cvc5(&mut env).unwrap();
+    solver.assert_formula(ct).unwrap();
+    assert!(solver.check_sat().unwrap().is_sat());
+}
+
 /// Parametric datatypes should translate correctly via mk_param_sort.
 #[test]
 fn parametric_datatype() {
