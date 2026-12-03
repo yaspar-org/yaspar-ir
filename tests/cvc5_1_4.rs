@@ -176,16 +176,18 @@ fn sat_bv_extract() {
 
 // ── String constant tests ────────────────────────────────────
 
-/// A tab and a non-ASCII character in a string constant reach cvc5 as themselves.
+/// A tab, non-ASCII characters and a quote in a string constant reach cvc5 as themselves.
 #[test]
 fn string_constant_tab_and_non_ascii() {
     assert!(check_sat(
         "(set-logic QF_SLIA)
          (declare-const s String)
-         (assert (= s \"a\té\"))
-         (assert (= (str.len s) 3))
+         (assert (= s \"a\té\"\"\u{1F600}\"))
+         (assert (= (str.len s) 5))
          (assert (= (str.to_code (str.at s 1)) 9))
          (assert (= (str.to_code (str.at s 2)) 233))
+         (assert (= (str.to_code (str.at s 3)) 34))
+         (assert (= (str.to_code (str.at s 4)) 128512))
          (check-sat)"
     ));
 }
