@@ -40,6 +40,7 @@ use crate::ast::{
 };
 use crate::containers::{LocEnv, Mapping, sanitize_bindings};
 use crate::meta::WithMeta;
+use crate::raw::alg::display::BriefPrint;
 use crate::statics::{BITVEC, BOOL, BV_MAX_WIDTH, INT, REAL, REGLAN, STRING};
 use crate::traits::{AllocatableString, Contains};
 use crate::traits::{MetaData, Repr};
@@ -272,6 +273,8 @@ pub(crate) fn sort_mismatch<T>(
 ) -> TC<T> {
     Err(format!(
         "TC: {expected} is expected for {t}{meta_string} but {given} is given!",
+        expected = expected.brief(),
+        given = given.brief()
     ))
 }
 
@@ -377,7 +380,8 @@ where
         if sorts.len() != arity {
             let sort = env.arena_alt().sort(id, sorts);
             Err(format!(
-                "TC: sort {sort} is declared to have arity {arity}!"
+                "TC: sort {sort} is declared to have arity {arity}!",
+                sort = sort.brief()
             ))
         } else {
             match d {
@@ -405,7 +409,8 @@ where
             _ => {
                 let sort = env.arena_alt().sort(id, sorts);
                 Err(format!(
-                    "TC: sort {sort} is malformed! only `(_ {BITVEC} X)` is admissible!"
+                    "TC: sort {sort} is malformed! only `(_ {BITVEC} X)` is admissible!",
+                    sort = sort.brief()
                 ))
             }
         }
@@ -485,7 +490,8 @@ pub(crate) fn no_reglan(sort: &Sort, what: impl Display) -> TC<()> {
         }
         if s.is_reglan() {
             return Err(format!(
-                "TC: {what} cannot have sort {sort}: {REGLAN} cannot be bound to a variable or a symbol!"
+                "TC: {what} cannot have sort {sort}: {REGLAN} cannot be bound to a variable or a symbol!",
+                sort = sort.brief()
             ));
         }
         todo.extend(s.args());
@@ -520,7 +526,7 @@ pub(crate) fn typed_eq<L, D: Dialect>(
     if sa == sb {
         Ok(env.arena.eq(at, bt))
     } else {
-        sort_mismatch(&sa, &sb, bt, bt_meta)
+        sort_mismatch(&sa, &sb, bt.brief(), bt_meta)
     }
 }
 
@@ -537,7 +543,7 @@ pub(crate) fn typed_distinct<L, D: Dialect>(
     for WithMeta { data: t, meta } in ts {
         let ts = t.get_sort(env);
         if s != ts {
-            return sort_mismatch(&s, &ts, t, &meta);
+            return sort_mismatch(&s, &ts, t.brief(), &meta);
         }
         terms.push(t);
     }
@@ -558,7 +564,12 @@ pub(crate) fn tc_determine_datatype_sort_map<L, D: Dialect>(
     meta: &str,
 ) -> TC<HashMap<Str, Vec<Sort>>> {
     let so = t.get_sort(env);
-    let not_a_datatype = || format!("TC: sort {so} of the given term{meta} is not a datatype!");
+    let not_a_datatype = || {
+        format!(
+            "TC: sort {so} of the given term{meta} is not a datatype!",
+            so = so.brief()
+        )
+    };
     let alg::Sort::App(id, _) = so.repr() else {
         return Err(not_a_datatype());
     };

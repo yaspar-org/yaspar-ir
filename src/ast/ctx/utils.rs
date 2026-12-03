@@ -3,6 +3,7 @@
 
 use crate::allocator::ObjectAllocatorExt;
 use crate::ast::{ATerm, FetchSort, HasArena, HasArenaAlt, TC, Term};
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::tc::sort_mismatch;
 use crate::traits::Repr;
 
@@ -13,7 +14,7 @@ pub(crate) fn is_term_bool_alt<E: HasArenaAlt>(ctx: &mut E, t: &Term, meta: &str
         Ok(())
     } else {
         let bool = ctx.arena_alt().bool_sort();
-        sort_mismatch(&bool, &s, t, meta)
+        sort_mismatch(&bool, &s, t.brief(), meta)
     }
 }
 
@@ -27,7 +28,7 @@ pub fn is_quantifier_free(term: &Term) -> TC<()> {
     let mut stack = vec![term];
     while let Some(t) = stack.pop() {
         if matches!(t.repr(), ATerm::Forall(..) | ATerm::Exists(..)) {
-            return Err(format!("{} includes a quantifier", t));
+            return Err(format!("{} includes a quantifier", t.brief()));
         }
         stack.extend(t.sub_terms());
     }

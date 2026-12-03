@@ -67,6 +67,7 @@ use crate::ast::{
     IdentifierKind, Local, RecFunc, SymbolQuote, alg,
 };
 use crate::meta::WithMeta;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::instance::{
     Command, Constant, Identifier, QualifiedIdentifier, Sig, Sort, Str, Term,
 };
@@ -428,7 +429,7 @@ pub trait CheckedApi<D: Dialect = DefaultDialect>: HasArena {
         let then_sort = then.get_sort(&mut env);
         let else_sort = els.get_sort(&mut env);
         if then_sort != else_sort {
-            return sort_mismatch(&then_sort, &else_sort, els, "");
+            return sort_mismatch(&then_sort, &else_sort, els.brief(), "");
         }
         Ok(env.arena_alt().ite(condition, then, els))
     }
@@ -646,7 +647,10 @@ impl<D: Dialect> Context<D> {
         self.check_logic()?;
         is_term_bool(self, &t)?;
         if !is_closed(&t) {
-            return Err(format!("TC: assertion {t} is expected to be closed!"));
+            return Err(format!(
+                "TC: assertion {t} is expected to be closed!",
+                t = t.brief()
+            ));
         }
         let mut acc = HashMap::new();
         self.scan_named(&t, &mut acc)?;
@@ -748,7 +752,8 @@ impl<D: Dialect> Context<D> {
             no_named(&assumption)?;
             if !is_closed(&assumption) {
                 return Err(format!(
-                    "TC: assumption {assumption} is expected to be a closed term!"
+                    "TC: assumption {assumption} is expected to be a closed term!",
+                    assumption = assumption.brief()
                 ));
             }
             ts.push(assumption);
@@ -791,6 +796,8 @@ impl<D: Dialect> Context<D> {
             return Err(format!(
                 "TC: const {} is declared to have sort {s} but is checked to have sort {sort}!",
                 name.sym_quote(),
+                s = s.brief(),
+                sort = sort.brief()
             ));
         }
         let def = FunctionDef {

@@ -14,6 +14,7 @@ use crate::ast::ctx::{Command, FunctionDef, Sort, Str, TC, Term};
 use crate::ast::ctx::{DefaultDialect, Dialect};
 use crate::ast::ctx::{HasDialect, TermContext};
 use crate::containers::LocEnv;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::instance::HasArena;
 use crate::traits::{AllocatableString, HasMutRef};
 use std::collections::HashSet;
@@ -97,6 +98,8 @@ impl<'a, D: Dialect> FunctionContext<'a, D> {
             return Err(format!(
                 "TC: function {} is declared to have sort {s} but is checked to have sort {sort}!",
                 self.name.sym_quote(),
+                s = s.brief(),
+                sort = sort.brief()
             ));
         }
         let def = FunctionDef {

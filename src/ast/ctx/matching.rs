@@ -12,6 +12,7 @@ use crate::ast::ctx::{
 use crate::ast::ctx::{DefaultDialect, Dialect};
 use crate::ast::ctx::{HasDialect, TermContext};
 use crate::containers::LocEnv;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::instance::HasArena;
 use crate::raw::tc::matching::MatchChecker;
 use crate::traits::{AllocatableString, HasMutRef};
@@ -245,7 +246,7 @@ impl<D: Dialect> ArmContext<'_, '_, '_, D> {
     pub fn typed_arm(self, body: Term) -> TC<()> {
         self.parent
             .checker
-            .add_arm(self.parent.context, &self.pattern, &body, &body, "")?;
+            .add_arm(self.parent.context, &self.pattern, &body, body.brief(), "")?;
         let arm = PatternArm {
             pattern: self.pattern,
             body,

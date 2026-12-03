@@ -4,6 +4,7 @@
 use crate::allocator::SortAllocator;
 use crate::ast::{HasArenaAlt, Sort, Str, TC};
 use crate::raw::alg::Sort as ASort;
+use crate::raw::alg::display::BriefPrint;
 use crate::traits::Repr;
 use std::collections::HashMap;
 use yaspar_macros::stack_safe;
@@ -40,7 +41,8 @@ pub fn sort_unification(subst: &mut SortSubst, expected: &Sort, ground: &Sort) -
     } else if es.len() != gs.len() {
         Err(format!(
             "TC: sort mismatch: {} and {} cannot be unified!",
-            ground, expected,
+            ground.brief(),
+            expected.brief(),
         ))
     } else {
         // 2. [expected] and [ground]'s sort parameters are recursively unified
@@ -109,7 +111,7 @@ pub fn format_subst(subst: &SortSubst) -> String {
                 format!("?/{}", k)
             }
             Some(v) => {
-                format!("{}/{}", v, k)
+                format!("{}/{}", v.brief(), k)
             }
         })
         .collect::<Vec<_>>()

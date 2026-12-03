@@ -984,3 +984,37 @@ fn test_integer_and_decimal_as_parsed() {
         assert_eq!(built, parsed, "{source}");
     }
 }
+
+/// A type error names a sort by at most `PrintConfig::BRIEF` of its text. Here the sort is
+/// `(Array s s)` 40 levels deep over `Int`: 41 sorts, but its full text has 2^40 `Int`s.
+#[test]
+fn type_errors_print_shared_sorts_briefly() {
+    let mut context = Context::new();
+    context.ensure_logic();
+    UntypedAst
+        .parse_script_str("(declare-fun f (Int) Bool)")
+        .unwrap()
+        .type_check(&mut context)
+        .unwrap();
+    let mut s = context.int_sort();
+    for _ in 0..40 {
+        s = context.array_sort(s.clone(), s);
+    }
+    let mut q = context.build_quantifier_with_domain([("x", s)]).unwrap();
+    let x = UntypedAst
+        .parse_term_str("x")
+        .unwrap()
+        .type_check(&mut q)
+        .unwrap();
+    let zero = q.numeral(UBig::ZERO).unwrap();
+    for err in [
+        // the argument of a function
+        q.typed_simp_app("f", [x.clone()]).unwrap_err(),
+        // the operands of `=`
+        q.typed_eq(zero, x).unwrap_err(),
+    ] {
+        assert!(err.contains("(Array (Array"), "{err}");
+        assert!(err.contains("..."), "{err}");
+        assert!(err.len() < 3000, "{} bytes", err.len());
+    }
+}

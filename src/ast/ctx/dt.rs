@@ -15,6 +15,7 @@ use crate::containers::LocEnv;
 #[cfg(feature = "full-datatypes")]
 use crate::containers::Mapping;
 use crate::raw::alg::Sort as ASort;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::instance::HasArena;
 use crate::raw::tc::no_reglan;
 use crate::statics::IS;
@@ -326,6 +327,7 @@ impl<'a, 'b, D: Dialect> DtDeclContext<'a, 'b, D> {
                 return Err(format!(
                     "TC: sort {sort} is not well-formed in datatype {}.",
                     self.current.sym_quote(),
+                    sort = sort.brief()
                 ));
             }
             no_reglan(&sort, format!("selector {}", name.sym_quote()))?;

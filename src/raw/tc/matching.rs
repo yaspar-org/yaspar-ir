@@ -19,6 +19,7 @@ use crate::ast::{Dialect, IsSmtLib};
 use crate::ast::{SymbolQuote, Theory};
 use crate::containers::sanitize_bindings;
 use crate::raw::alg::VarBinding;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::instance::{FetchSort, HasArenaAlt, Pattern, Sort, Str, Term};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
@@ -138,7 +139,7 @@ impl MatchChecker {
                 Err(format!(
                     "TC: variable {}{meta} is a constructor; it cannot be used as a wildcard variable for matching a term of sort {}!",
                     name.sym_quote(),
-                    self.scrutinee_sort
+                    self.scrutinee_sort.brief()
                 ))
             } else if sorts.is_empty() {
                 Ok((Pattern::Ctor(name), vec![]))
@@ -206,7 +207,8 @@ impl MatchChecker {
 fn not_a_constructor(ctor: &Str, meta: &str, sort: &Sort) -> String {
     format!(
         "TC: {}{meta} is not a constructor of sort {sort}!",
-        ctor.sym_quote()
+        ctor.sym_quote(),
+        sort = sort.brief()
     )
 }
 

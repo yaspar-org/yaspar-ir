@@ -110,6 +110,30 @@ impl Default for PrintConfig {
     }
 }
 
+/// What an error message prints of a sort, a term, or anything holding one: at most
+/// [`PrintConfig::BRIEF`] of it.
+///
+/// Sorts and terms are hash-consed DAGs, so the full text of a small one can be exponentially
+/// long, e.g. the sort `S20` with `(define-sort Si () (Array Si-1 Si-1))`, and printing it is as
+/// slow as it is long. The budget stops the printer, so a message costs about as much as it shows.
+pub(crate) struct Brief<'a, T: ?Sized>(&'a T);
+
+impl<T: StructuredPrint + ?Sized> std::fmt::Display for Brief<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.print(f, &PrintConfig::BRIEF)
+    }
+}
+
+/// [`Brief`] as a method, for the arguments of an error message.
+pub(crate) trait BriefPrint: StructuredPrint {
+    /// `self` as an error message prints it: see [`Brief`].
+    fn brief(&self) -> Brief<'_, Self> {
+        Brief(self)
+    }
+}
+
+impl<T: StructuredPrint + ?Sized> BriefPrint for T {}
+
 /// A printed document: a leaf is a token, and a node is a parenthesised forest.
 ///
 /// It is the printer's own scaffolding: [`StructuredPrint`] hands back the text it renders to.

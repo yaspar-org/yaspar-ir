@@ -91,6 +91,7 @@ use crate::ast::*;
 use crate::ast::{DefaultDialect, Dialect};
 use crate::raw::alg;
 use crate::raw::alg::CheckIdentifier;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::alg::rec::TermRecursionScheme;
 use crate::raw::alg::rec_memo::{MemoizedRecursion, MemoizedScheme, Memoizing};
 use crate::statics::*;
@@ -604,7 +605,7 @@ mod csort_forward {
             return Ok(env.tm.mk_set_sort(ce));
         }
 
-        Err(format!("unsupported sort: {sort}"))
+        Err(format!("unsupported sort: {sort}", sort = sort.brief()))
     }
 
     /// Translate every argument of `sort`, in order.
@@ -2352,7 +2353,10 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
                 .tm
                 .mk_string(
                     &String::from_utf8(hex).map_err(|err| {
-                        format!("symbol {qid} cannot be converted to a String: {err}")
+                        format!(
+                            "symbol {qid} cannot be converted to a String: {err}",
+                            qid = qid.brief()
+                        )
                     })?,
                     false,
                 )

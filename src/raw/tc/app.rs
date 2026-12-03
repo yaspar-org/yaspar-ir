@@ -10,6 +10,7 @@ use crate::containers::Mapping;
 use crate::meta::WithMeta;
 use crate::raw::alg;
 use crate::raw::alg::LocalId;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::alg::display::StructuredPrint;
 use crate::raw::instance::{
     BvInSort, BvOutSort, FetchSort, HasArenaAlt, Index, QualifiedIdentifier, Sig, SigIndex, Sort,
@@ -78,22 +79,28 @@ fn check_sig_indices(
         Ok(()) => Ok(()),
         Err(IndexMismatch::Arity(expected)) => Err(format!(
             "TC: function '{f}'{meta_string} expects {expected} indices but {} were given!",
-            f.0.indices.len()
+            f.0.indices.len(),
+            f = f.brief()
         )),
         Err(IndexMismatch::Spec(SigIndex::Numeral, i)) => Err(format!(
             "TC: function '{f}'{meta_string} expects a numeral index, but {i} was given!",
+            f = f.brief()
         )),
         Err(IndexMismatch::Spec(spec @ SigIndex::Symbol(_), i)) => Err(format!(
             "TC: function '{f}'{meta_string} expects a symbolic index {spec}, but {i} was given!",
+            f = f.brief()
         )),
         Err(IndexMismatch::Spec(SigIndex::Positive, i)) => Err(format!(
             "TC: function '{f}'{meta_string} expects a positive numeral index, but {i} was given!",
+            f = f.brief()
         )),
         Err(IndexMismatch::Spec(SigIndex::Hexadecimal, i)) => Err(format!(
             "TC: function '{f}'{meta_string} expects a hexadecimal index, but {i} was given!",
+            f = f.brief()
         )),
         Err(IndexMismatch::Spec(SigIndex::CodePoint, i)) => Err(format!(
             "TC: function '{f}'{meta_string} expects a code point of at most five hexadecimal digits and at most #x2FFFF, but {i} was given!",
+            f = f.brief()
         )),
     }
 }
@@ -114,7 +121,8 @@ where
         .map_err(|e| format!("TC: numeric conversion error: {e}{meta_string}"))?;
     if qid.0.indices.len() != 1 {
         return Err(format!(
-            "TC: {qid}{meta_string} is a bit vector, so it can only have exactly one numeral index!"
+            "TC: {qid}{meta_string} is a bit vector, so it can only have exactly one numeral index!",
+            qid = qid.brief()
         ));
     }
     let n = match &qid.0.indices[0] {
@@ -122,27 +130,31 @@ where
             // checked before the constant is built, which takes `n` bits
             None | Some(0) => {
                 return Err(format!(
-                    "TC: {qid}{meta_string} specifies a bit vector of an inappropriate length!"
+                    "TC: {qid}{meta_string} specifies a bit vector of an inappropriate length!",
+                    qid = qid.brief()
                 ));
             }
             Some(n) if n > BV_MAX_WIDTH => {
                 return Err(format!(
                     "TC: {qid}{meta_string} specifies a bit vector of length {n}, but it should be <= {}!",
-                    BV_MAX_WIDTH
+                    BV_MAX_WIDTH,
+                    qid = qid.brief()
                 ));
             }
             Some(n) => n,
         },
         _ => {
             return Err(format!(
-                "TC: {qid}{meta_string} is a bit vector, so it can only have one exactly numeral index!"
+                "TC: {qid}{meta_string} is a bit vector, so it can only have one exactly numeral index!",
+                qid = qid.brief()
             ));
         }
     };
     if x.bit_len() > n {
         return Err(format!(
             "TC: {qid}{meta_string} requires {} bits, but {n} bits are specified! there are insufficient bits!",
-            x.bit_len()
+            x.bit_len(),
+            qid = qid.brief()
         ));
     }
     let mut bv = Vec::new();
@@ -214,7 +226,8 @@ where
                 Some(sigs) => {
                     if sigs.len() != 1 {
                         return Err(format!(
-                            "TC: identifier {qid}{meta_string} should not be overloaded!"
+                            "TC: identifier {qid}{meta_string} should not be overloaded!",
+                            qid = qid.brief()
                         ));
                     }
                     &sigs[0].0
@@ -222,12 +235,15 @@ where
             };
             match sig {
                 Sig::VarLenFunc(_, _, _) => Err(format!(
-                    "TC: {qid}{meta_string} has a signature of a variable length function, which cannot be used as a variable!"
+                    "TC: {qid}{meta_string} has a signature of a variable length function, which cannot be used as a variable!",
+                    qid = qid.brief()
                 )),
                 Sig::ParFunc(idx, pars, inps, out) => {
                     if !inps.is_empty() {
                         return Err(format!(
-                            "TC: {qid}{meta_string} has signature {sig}, which cannot be used as a variable!"
+                            "TC: {qid}{meta_string} has signature {sig}, which cannot be used as a variable!",
+                            qid = qid.brief(),
+                            sig = sig.brief()
                         ));
                     }
                     check_sig_indices(&qid, meta_string, idx)?;
@@ -235,7 +251,7 @@ where
                     let reference_ground_sort = match (&qid.1, sort) {
                         (Some(s), Some(sort)) => {
                             if *s != sort {
-                                return super::sort_mismatch(s, &sort, &qid, meta_string);
+                                return super::sort_mismatch(s, &sort, qid.brief(), meta_string);
                             } else {
                                 Some(sort)
                             }
@@ -254,7 +270,9 @@ where
                                 Ok((t, sig.clone()))
                             } else {
                                 Err(format!(
-                                    "TC: {qid}{meta_string} has a polymorphic signature {sig}, which requires an explicit sort ascription!"
+                                    "TC: {qid}{meta_string} has a polymorphic signature {sig}, which requires an explicit sort ascription!",
+                                    qid = qid.brief(),
+                                    sig = sig.brief()
                                 ))
                             }
                         }
@@ -263,11 +281,11 @@ where
                             let mut subst: SortSubst = unif::empty_subst(pars);
                             // we first unify the ascribed sort with the sort in the symbol table
                             if !unif::sort_unification(&mut subst, out, &s)? {
-                                return super::sort_mismatch(&s, out, &qid, meta_string);
+                                return super::sort_mismatch(&s, out, qid.brief(), meta_string);
                             }
 
                             // then we check whether all variables have been instantiated
-                            super::check_subst_instantiation(&subst, &qid)?;
+                            super::check_subst_instantiation(&subst, qid.brief())?;
 
                             // now we have passed all tests
                             let t = if subst.is_empty() {
@@ -283,11 +301,13 @@ where
                 }
                 Sig::BvFunc(_, _, _, _, _) | Sig::BvVarLenFunc(_, _, _, _) | Sig::BvConcat => {
                     Err(format!(
-                        "TC: {qid}{meta_string} has a signature of a bit vector function, which cannot be used as a variable!"
+                        "TC: {qid}{meta_string} has a signature of a bit vector function, which cannot be used as a variable!",
+                        qid = qid.brief()
                     ))
                 }
                 Sig::Rejected => Err(format!(
-                    "TC: {qid}{meta_string} is a rejected/unsupported symbol!"
+                    "TC: {qid}{meta_string} is a rejected/unsupported symbol!",
+                    qid = qid.brief()
                 )),
             }
         }
@@ -295,13 +315,16 @@ where
             // in this case, we convert an untyped global variable into a typed local variable.
             if !qid.0.indices.is_empty() {
                 Err(format!(
-                    "TC: {qid}{meta_string} is a local variable and should not have indices!"
+                    "TC: {qid}{meta_string} is a local variable and should not have indices!",
+                    qid = qid.brief()
                 ))
             } else if qid.1.as_ref().map(|qs| *qs != s).unwrap_or(false)
                 || sort.as_ref().map(|qs| *qs != s).unwrap_or(false)
             {
                 Err(format!(
-                    "TC: {qid}{meta_string} is expected to have sort {s}!"
+                    "TC: {qid}{meta_string} is expected to have sort {s}!",
+                    qid = qid.brief(),
+                    s = s.brief()
                 ))
             } else {
                 let t = env.arena.local(alg::Local {
@@ -419,7 +442,8 @@ where
                 if !bv_len_unification(params, len, *n)? {
                     Err(format!(
                         "TC: bit vector sort {ns} cannot be unified with length {}!",
-                        params[*n].clone().unwrap()
+                        params[*n].clone().unwrap(),
+                        ns = ns.brief()
                     ))
                 } else {
                     Ok(Either::Right(t.clone()))
@@ -471,6 +495,8 @@ where
                         return Err(format!(
                             "TC: the {i}'th argument{nt_meta} of function '{}' expects sort {s} but was given {ns}!",
                             f.id_str().sym_quote(),
+                            s = s.brief(),
+                            ns = ns.brief()
                         ));
                     }
                     Either::Right(t) => {
@@ -531,7 +557,9 @@ where
                         return Err(format!(
                             "TC: the {i}'th argument{nt_meta} of function '{}' expects sort {s} but was given {ns}! subst: {}",
                             f.id_str().sym_quote(),
-                            unif::format_subst(&subst)
+                            unif::format_subst(&subst),
+                            s = s.brief(),
+                            ns = ns.brief()
                         ));
                     }
                     Either::Right(nt) => new_args.push(nt),
@@ -586,6 +614,8 @@ where
                         return Err(format!(
                             "TC: the {i}'th argument{nt_meta} of function '{}' expects sort {s} but was given {ns}!",
                             f.id_str().sym_quote(),
+                            s = s.brief(),
+                            ns = ns.brief()
                         ));
                     }
                     Either::Right(nt) => new_args.push(nt),
@@ -649,6 +679,8 @@ where
                         return Err(format!(
                             "TC: the {i}'th argument{nt_meta} of function '{}' expects sort {s} but was given {ns}!",
                             f.id_str().sym_quote(),
+                            s = s.brief(),
+                            ns = ns.brief()
                         ));
                     }
                     Either::Right(t) => {
@@ -719,6 +751,7 @@ where
                     return Err(format!(
                         "TC: the {i}'th argument{nt_meta} of function '{}' expects a BitVec but given {ns}!",
                         f.id_str().sym_quote(),
+                        ns = ns.brief()
                     ));
                 }
             }
@@ -744,7 +777,10 @@ where
             // passing all tests
             Ok(env.arena.app(f.clone(), new_args, Some(out_sort)))
         }
-        Sig::Rejected => Err(format!("TC: {f}{f_meta} is a rejected/unsupported symbol!")),
+        Sig::Rejected => Err(format!(
+            "TC: {f}{f_meta} is a rejected/unsupported symbol!",
+            f = f.brief()
+        )),
     }
 }
 
@@ -788,7 +824,8 @@ fn check_bv_sig_indices(
     if f.0.indices.len() != m {
         return Err(format!(
             "TC: function '{f}'{meta_string} expects {m} indices but {} were given!",
-            f.0.indices.len()
+            f.0.indices.len(),
+            f = f.brief()
         ));
     }
     for (i, idx) in f.0.indices.iter().enumerate() {
@@ -799,6 +836,7 @@ fn check_bv_sig_indices(
             Index::Symbol(_) | Index::Hexadecimal(_, _) => {
                 return Err(format!(
                     "TC: function '{f}'{meta_string} expects a numeral index, but {idx} was given!",
+                    f = f.brief()
                 ));
             }
         }
@@ -843,7 +881,8 @@ where
     // 1. Make sure that the application is not nullary
     if args.is_empty() {
         return Err(format!(
-            "TC: Applications cannot be nullary; identifier {f}{id_meta} either is an identifier or should accept more arguments!"
+            "TC: Applications cannot be nullary; identifier {f}{id_meta} either is an identifier or should accept more arguments!",
+            f = f.brief()
         ));
     }
     // 2. we fetch the list of signatures of f (a list because of overloading).
@@ -871,6 +910,7 @@ where
         // 4. if the function is overloaded, we try all signatures.
         let mut tc_res = Err(format!(
             "TC: overloaded function {f}{id_meta} does not have a case to match its list of arguments! '{print_struct}'",
+            f = f.brief()
         ));
         for (sig, _) in sigs {
             // cheap prefilter: skip candidates ruled out by their indices alone, so that a long

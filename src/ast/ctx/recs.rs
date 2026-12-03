@@ -12,6 +12,7 @@ use crate::ast::ctx::{DefaultDialect, Dialect};
 use crate::ast::ctx::{HasDialect, TermContext};
 use crate::ast::{FetchSort, LetContext, MatchContext, QuantifierContext, SymbolQuote, Term};
 use crate::containers::LocEnv;
+use crate::raw::alg::display::BriefPrint;
 use crate::traits::{AllocatableString, HasMutRef};
 use std::collections::{HashMap, HashSet};
 
@@ -265,8 +266,8 @@ impl<'b, D: Dialect> EachRecFunContext<'b, D> {
             return Err(format!(
                 "TC: function {} is declared to have sort {} but is checked to have sort {}!",
                 self.current.sym_quote(),
-                *self.output,
-                sort
+                self.output.brief(),
+                sort.brief()
             ));
         }
         self.undefined_funs.remove(&self.current);

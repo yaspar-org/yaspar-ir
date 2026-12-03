@@ -15,6 +15,7 @@ use crate::ast::{
 };
 use crate::ast::{Memoize, alg};
 use crate::containers::Mapping;
+use crate::raw::alg::display::BriefPrint;
 use crate::raw::alg::rec::Bottom;
 use crate::raw::instance::PatternArm;
 use crate::raw::tc::unif::{SortSubst, apply_subst};
@@ -104,7 +105,8 @@ pub fn find_sort_subst_from_datatype_dec(dec: &DatatypeDec, input: &Sort) -> TC<
         return Err(format!(
             "Sort {input} has {} sub-sorts, but {} are required!",
             input.args().len(),
-            dec.params.len()
+            dec.params.len(),
+            input = input.brief()
         ));
     }
 
