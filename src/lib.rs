@@ -97,6 +97,8 @@ pub mod cvc5;
 #[cfg(feature = "cvc5-dep-1.4.x")]
 #[path = "cvc5_1_4/mod.rs"]
 pub mod cvc5;
+#[cfg(any(feature = "cvc5-dep-1.3.x", feature = "cvc5-dep-1.4.x"))]
+mod cvc5_common;
 mod macros;
 mod meta;
 mod raw;

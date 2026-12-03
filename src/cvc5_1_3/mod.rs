@@ -2289,7 +2289,10 @@ impl<'tm, Ctx, D: Dialect> Cvc5Env<'tm, Ctx, D> {
                 }
             }
             Decimal(d) => Ok(self.tm.mk_real_from_str(&d.to_string()).into()),
-            String(s) => Ok(self.tm.mk_string(s, false).into()),
+            String(s) => Ok(self
+                .tm
+                .mk_string(&crate::cvc5_common::string_literal(s)?, true)
+                .into()),
             Binary(bytes, len) => {
                 let bits = binary_to_string(bytes, *len);
                 let w: u32 = (*len)
@@ -2830,6 +2833,7 @@ where
         // the datatypes being declared, as placeholders so that they can refer to themselves and to
         // each other; the cache entries translated against them are evicted with them
         let level = env.sort.level();
+        let cache_level = env.sort_cache.level();
         env.sort.push(1);
         env.sort_cache.push(1);
         for def in defs {
@@ -2838,8 +2842,8 @@ where
             env.sort.insert(def.name.clone(), us);
         }
         let result = Self::build_dt_decls(env, defs);
-        env.sort_cache.pop(1);
-        // and a parameter scope an error left behind
+        // and the parameter scopes an error left behind
+        env.sort_cache.pop(env.sort_cache.level() - cache_level);
         env.sort.pop(env.sort.level() - level);
         let decls = result?;
         if decls.len() == 1 {
@@ -2865,7 +2869,11 @@ where
             let params = &def.dec.params;
             let cvc5_params: Vec<CSort<'tm>> =
                 params.iter().map(|p| env.tm.mk_param_sort(p)).collect();
+            // the sorts translated against this datatype's parameters leave the cache with them, so
+            // that a parameter of the same name in another datatype of the group is not taken for
+            // one of these
             env.sort.push(1);
+            env.sort_cache.push(1);
             for (p, cs) in params.iter().zip(&cvc5_params) {
                 env.sort.insert(p.clone(), cs.clone());
             }
@@ -2883,6 +2891,7 @@ where
                 }
                 dt_decl.add_constructor(&ctor_decl);
             }
+            env.sort_cache.pop(1);
             env.sort.pop(1);
             decls.push(dt_decl);
         }
