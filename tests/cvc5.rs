@@ -618,6 +618,36 @@ fn match_anonymous_vars() {
 
 // ── CommandResult tests ──────────────────────────────────────
 
+/// `global_term` gives the cvc5 term of a declared function, whose value cvc5 gives as a `lambda`.
+#[test]
+fn global_term_of_a_declared_function() {
+    let mut ctx = Context::new();
+    let cmds = UntypedAst
+        .parse_script_str(
+            "(set-logic ALL)
+             (declare-fun f (Int) Int)
+             (assert (= (f 1) 10))
+             (assert (= (f 2) 20))
+             (check-sat)",
+        )
+        .unwrap()
+        .type_check(&mut ctx)
+        .unwrap();
+    let tm = TermManager::new();
+    let solver = Solver::new(&tm);
+    solver.set_option("produce-models", "true");
+    let mut env = Cvc5Env::new(&tm, &mut ctx);
+    let mut es = Cvc5EnvSolver::new(&mut env, &solver);
+    for cmd in &cmds {
+        cmd.to_cvc5(&mut es).unwrap();
+    }
+    assert!(env.global_term("g").is_none());
+    let f = env.global_term("f").unwrap();
+    let value = solver.get_value(f).to_string();
+    assert!(value.starts_with("(lambda ((_arg_1 Int))"), "{value}");
+    assert!(value.contains("10") && value.contains("20"), "{value}");
+}
+
 use yaspar_ir::cvc5::CommandResult;
 
 /// Helper: run a script and pass each CommandResult to a callback.
