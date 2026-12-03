@@ -14,7 +14,7 @@ use crate::ast::ctx::{Command, FunctionDef, Sort, Str, TC, Term};
 use crate::ast::ctx::{DefaultDialect, Dialect};
 use crate::ast::ctx::{HasDialect, TermContext};
 use crate::containers::LocEnv;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::raw::instance::HasArena;
 use crate::traits::{AllocatableString, HasMutRef};
 use std::collections::HashSet;

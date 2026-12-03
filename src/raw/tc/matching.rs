@@ -19,7 +19,7 @@ use crate::ast::{Dialect, IsSmtLib};
 use crate::ast::{SymbolQuote, Theory};
 use crate::containers::sanitize_bindings;
 use crate::raw::alg::VarBinding;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::raw::instance::{FetchSort, HasArenaAlt, Pattern, Sort, Str, Term};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;

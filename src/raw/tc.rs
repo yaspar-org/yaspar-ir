@@ -40,7 +40,7 @@ use crate::ast::{
 };
 use crate::containers::{LocEnv, Mapping, sanitize_bindings};
 use crate::meta::WithMeta;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::statics::{BITVEC, BOOL, BV_MAX_WIDTH, INT, REAL, REGLAN, STRING};
 use crate::traits::{AllocatableString, Contains};
 use crate::traits::{MetaData, Repr};

@@ -3,7 +3,7 @@
 
 use crate::allocator::ObjectAllocatorExt;
 use crate::ast::{ATerm, FetchSort, HasArena, HasArenaAlt, TC, Term};
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::raw::tc::sort_mismatch;
 use crate::traits::Repr;
 

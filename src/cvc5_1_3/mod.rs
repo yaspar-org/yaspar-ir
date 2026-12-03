@@ -91,7 +91,7 @@ use crate::ast::*;
 use crate::ast::{DefaultDialect, Dialect};
 use crate::raw::alg;
 use crate::raw::alg::CheckIdentifier;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::raw::alg::rec::TermRecursionScheme;
 use crate::raw::alg::rec_memo::{MemoizedRecursion, MemoizedScheme, Memoizing};
 use crate::statics::*;

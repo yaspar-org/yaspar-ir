@@ -67,7 +67,7 @@ use crate::ast::{
     IdentifierKind, Local, RecFunc, SymbolQuote, alg,
 };
 use crate::meta::WithMeta;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::raw::instance::{
     Command, Constant, Identifier, QualifiedIdentifier, Sig, Sort, Str, Term,
 };

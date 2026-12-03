@@ -15,7 +15,7 @@ use crate::ast::{
 };
 use crate::ast::{Memoize, alg};
 use crate::containers::Mapping;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::raw::alg::rec::Bottom;
 use crate::raw::instance::PatternArm;
 use crate::raw::tc::unif::{SortSubst, apply_subst};

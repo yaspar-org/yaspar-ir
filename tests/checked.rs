@@ -7,7 +7,7 @@ use std::str::FromStr;
 use yaspar_ir::ast::alg::QualifiedIdentifier;
 use yaspar_ir::ast::{
     CheckedApi, Context, FetchSort, ObjectAllocatorExt, ScopedSortApi, SortAllocator, StrAllocator,
-    Typecheck,
+    StructuredPrint, Typecheck,
 };
 use yaspar_ir::untyped::UntypedAst;
 
@@ -985,8 +985,8 @@ fn test_integer_and_decimal_as_parsed() {
     }
 }
 
-/// A type error names a sort by at most `PrintConfig::BRIEF` of its text. Here the sort is
-/// `(Array s s)` 40 levels deep over `Int`: 41 sorts, but its full text has 2^40 `Int`s.
+/// A type error names a sort by its `brief` text, at most `PrintConfig::BRIEF` of it. Here the
+/// sort is `(Array s s)` 40 levels deep over `Int`: 41 sorts, but its full text has 2^40 `Int`s.
 #[test]
 fn type_errors_print_shared_sorts_briefly() {
     let mut context = Context::new();
@@ -1000,6 +1000,10 @@ fn type_errors_print_shared_sorts_briefly() {
     for _ in 0..40 {
         s = context.array_sort(s.clone(), s);
     }
+    let shown = s.brief().to_string();
+    assert!(shown.starts_with("(Array (Array"), "{shown}");
+    assert!(shown.contains("..."), "{shown}");
+    assert!(shown.len() < 1100, "{} bytes", shown.len());
     let mut q = context.build_quantifier_with_domain([("x", s)]).unwrap();
     let x = UntypedAst
         .parse_term_str("x")
@@ -1013,8 +1017,7 @@ fn type_errors_print_shared_sorts_briefly() {
         // the operands of `=`
         q.typed_eq(zero, x).unwrap_err(),
     ] {
-        assert!(err.contains("(Array (Array"), "{err}");
-        assert!(err.contains("..."), "{err}");
+        assert!(err.contains(&shown), "{err}");
         assert!(err.len() < 3000, "{} bytes", err.len());
     }
 }

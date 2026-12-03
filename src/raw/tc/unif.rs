@@ -4,7 +4,7 @@
 use crate::allocator::SortAllocator;
 use crate::ast::{HasArenaAlt, Sort, Str, TC};
 use crate::raw::alg::Sort as ASort;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::traits::Repr;
 use std::collections::HashMap;
 use yaspar_macros::stack_safe;

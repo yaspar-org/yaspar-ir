@@ -10,7 +10,6 @@ use crate::containers::Mapping;
 use crate::meta::WithMeta;
 use crate::raw::alg;
 use crate::raw::alg::LocalId;
-use crate::raw::alg::display::BriefPrint;
 use crate::raw::alg::display::StructuredPrint;
 use crate::raw::instance::{
     BvInSort, BvOutSort, FetchSort, HasArenaAlt, Index, QualifiedIdentifier, Sig, SigIndex, Sort,

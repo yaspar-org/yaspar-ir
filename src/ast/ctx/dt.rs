@@ -15,7 +15,7 @@ use crate::containers::LocEnv;
 #[cfg(feature = "full-datatypes")]
 use crate::containers::Mapping;
 use crate::raw::alg::Sort as ASort;
-use crate::raw::alg::display::BriefPrint;
+use crate::raw::alg::display::StructuredPrint;
 use crate::raw::instance::HasArena;
 use crate::raw::tc::no_reglan;
 use crate::statics::IS;
