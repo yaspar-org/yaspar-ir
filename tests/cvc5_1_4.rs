@@ -107,6 +107,25 @@ fn unsat_bool_contradiction() {
     ));
 }
 
+/// `and` and `or` take a single argument, which cvc5 does not: `(and b)` and `(or b)` are `b`.
+#[test]
+fn one_operand_and_or() {
+    assert!(!check_sat(
+        "(set-logic QF_UF)
+         (declare-const p Bool)
+         (assert (and p))
+         (assert (or (not p)))
+         (check-sat)"
+    ));
+    assert!(check_sat(
+        "(set-logic QF_UF)
+         (declare-const p Bool)
+         (declare-const q Bool)
+         (assert (= (and p) (or q)))
+         (assert (not q))
+         (check-sat)"
+    ));
+}
 #[test]
 fn sat_ite() {
     assert!(check_sat(
@@ -172,6 +191,54 @@ fn sat_bv_extract() {
          (assert (= ((_ extract 3 0) x) #x0))
          (check-sat)"
     ));
+}
+
+// ── String constant tests ────────────────────────────────────
+
+/// A tab, non-ASCII characters and a quote in a string constant reach cvc5 as themselves.
+#[test]
+fn string_constant_tab_and_non_ascii() {
+    assert!(check_sat(
+        "(set-logic QF_SLIA)
+         (declare-const s String)
+         (assert (= s \"a\té\"\"\u{1F600}\"))
+         (assert (= (str.len s) 5))
+         (assert (= (str.to_code (str.at s 1)) 9))
+         (assert (= (str.to_code (str.at s 2)) 233))
+         (assert (= (str.to_code (str.at s 3)) 34))
+         (assert (= (str.to_code (str.at s 4)) 128512))
+         (check-sat)"
+    ));
+}
+
+/// A backslash in a string constant stays a backslash: in SMT-LIB, `"\u{e9}"` is six characters.
+#[test]
+fn string_constant_backslash_is_not_an_escape() {
+    assert!(check_sat(
+        "(set-logic QF_SLIA)
+         (declare-const s String)
+         (assert (= s \"\\u{e9}\"))
+         (assert (= (str.len s) 6))
+         (assert (= (str.at s 0) \"\\\"))
+         (check-sat)"
+    ));
+}
+
+/// A character beyond cvc5's alphabet, which ends at U+2FFFF, is an error.
+#[test]
+fn string_constant_beyond_u_2ffff_is_an_error() {
+    let mut ctx = Context::new();
+    let cmds = UntypedAst
+        .parse_script_str("(set-logic QF_S) (assert (= \"\u{E0001}\" \"\"))")
+        .unwrap()
+        .type_check(&mut ctx)
+        .unwrap();
+    let mut tm = TermManager::new();
+    let mut solver = Solver::new(&tm);
+    let mut env = Cvc5Env::new(&mut tm, &mut ctx);
+    let mut es = Cvc5EnvSolver::new(&mut env, &mut solver);
+    cmds[0].to_cvc5(&mut es).unwrap();
+    assert!(cmds[1].to_cvc5(&mut es).is_err());
 }
 
 // ── Uninterpreted function tests ─────────────────────────────
@@ -3094,6 +3161,32 @@ fn shadowing_param_out_of_scope() {
          (assert (= (hd l) x))
          (check-sat)",
     ));
+}
+
+/// Two datatypes of one group with a parameter of the same name: each selector gets its own
+/// datatype's parameter, so `B Int` instantiates both.
+#[test]
+fn shadowing_params_of_two_datatypes_in_group() {
+    with_script_results(
+        "(set-logic ALL)
+         (declare-datatypes ((A 1) (B 1))
+           ((par (T) ((mkA (a T))))
+            (par (T) ((mkB (b T) (ab (A T)))))))
+         (declare-const x (B Int))
+         (assert (= (b x) 5))
+         (assert (= (a (ab x)) 7))
+         (check-sat)
+         (get-value ((b x) (a (ab x))))",
+        &[("produce-models", "true")],
+        |results| match results.last().unwrap() {
+            CommandResult::GetValue(vals) => {
+                assert_eq!(vals.len(), 2);
+                assert_eq!(vals[0].to_string(), "5");
+                assert_eq!(vals[1].to_string(), "7");
+            }
+            other => panic!("expected GetValue, got {other:?}"),
+        },
+    );
 }
 
 // ── :global-declarations ─────────────────────────────────────
