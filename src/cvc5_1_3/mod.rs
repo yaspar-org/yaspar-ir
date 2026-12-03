@@ -333,6 +333,19 @@ where
         }
     }
 
+    /// The cvc5 term this environment made for the global symbol `name`, if there is one: a
+    /// declared or defined constant or function, a datatype constructor, selector or tester.
+    ///
+    /// This is how to ask cvc5 for the value of a declared function. `(get-value (f))` is not
+    /// SMT-LIB, because a function symbol on its own is not a term, so yaspar-ir has no [`Term`]
+    /// for `f`, and [`CommandResult::GetValue`] cannot return its value. The cvc5 constant made at
+    /// `declare-fun` is a term for cvc5, and `Solver::get_value` of it gives the function's model
+    /// as a `lambda`.
+    pub fn global_term<S: AllocatableString<Arena>>(&mut self, name: S) -> Option<CTerm<'tm>> {
+        let sym = name.allocate(self.ctx.ref_mut().arena());
+        self.globals.get(&sym).cloned()
+    }
+
     /// Returns whether the given symbol is an uninterpreted sort value.
     pub fn check_uninterpreted_value<S: AllocatableString<Arena>>(&mut self, name: S) -> bool {
         let sym = name.allocate(self.ctx.ref_mut().arena());
