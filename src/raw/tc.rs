@@ -381,7 +381,9 @@ where
             ))
         } else {
             match d {
-                SortDef::Opaque(_) | SortDef::OpaqueDeclared(_) | SortDef::Datatype(_) => {
+                SortDef::Opaque(_) => Ok(env.arena.sort(id, sorts)),
+                SortDef::OpaqueDeclared(_) | SortDef::Datatype(_) => {
+                    // A user-defined RegLan in a logic without strings is not the built-in sort.
                     Ok(env.arena.sort_n(id.symbol, sorts))
                 }
                 SortDef::Transparent { params, sort } => {
