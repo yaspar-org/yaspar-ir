@@ -382,7 +382,7 @@ where
         } else {
             match d {
                 SortDef::Opaque(_) | SortDef::OpaqueDeclared(_) | SortDef::Datatype(_) => {
-                    Ok(env.arena.sort_n(id.symbol, sorts))
+                    Ok(env.arena.sort(id, sorts))
                 }
                 SortDef::Transparent { params, sort } => {
                     // when there sort is transparent, we substitute its definition
