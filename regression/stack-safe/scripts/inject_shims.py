@@ -129,7 +129,7 @@ FILE_SHIMS = {
     /// `wf_sort` at the top of a constructor argument, with no datatype being defined.
     pub(crate) fn wf_sort_top(ctx: &mut crate::ast::Context, s: &Sort) -> bool {
         let mut env = crate::ast::ScopedSortApi::get_sort_tcenv(ctx);
-        wf_sort(&[], s, &mut env, true)
+        wf_sort(&std::collections::HashMap::new(), s, &mut env, true)
     }
 """),
     "src/ast/ctx/named.rs": shim(["find_named_rec"], """

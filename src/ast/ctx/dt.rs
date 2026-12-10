@@ -318,7 +318,7 @@ impl<'a, 'b, D: Dialect> DtDeclContext<'a, 'b, D> {
                     cdr: &LocEnv::Nil,
                 });
             if !wf_sort(
-                &self.parent.defs.as_ref().unwrap().new_dts,
+                &self.parent.defs.as_ref().unwrap().dt_defs,
                 &sort,
                 &mut env,
                 true,
@@ -447,13 +447,13 @@ impl<D: Dialect> ScopedSortApi<D> for DtDeclContext<'_, '_, D> {
 /// sorts that mention none of them (#205).
 #[cfg(not(feature = "full-datatypes"))]
 pub(crate) fn wf_sort<D: Dialect>(
-    names: &[Str],
+    names: &HashMap<Str, DatatypeDef>,
     sort: &Sort,
     _env: &mut TCEnv<'_, '_, (), D>,
     _top: bool,
 ) -> bool {
     match sort.repr() {
-        ASort::App(id, args) if names.contains(&id.symbol) => args
+        ASort::App(id, args) if names.contains_key(&id.symbol) => args
             .iter()
             .all(|a| a.is_var().is_some() || free_of(names, a, true)),
         _ => free_of(names, sort, false),
@@ -463,7 +463,7 @@ pub(crate) fn wf_sort<D: Dialect>(
 /// Whether `sort` mentions none of `names`, nor, if `closed`, a sort parameter. A work list, so
 /// that a deep sort takes no stack.
 #[cfg(not(feature = "full-datatypes"))]
-fn free_of(names: &[Str], sort: &Sort, closed: bool) -> bool {
+fn free_of(names: &HashMap<Str, DatatypeDef>, sort: &Sort, closed: bool) -> bool {
     let mut todo = vec![sort];
     let mut seen = HashSet::new();
     while let Some(s) = todo.pop() {
@@ -472,7 +472,7 @@ fn free_of(names: &[Str], sort: &Sort, closed: bool) -> bool {
         }
         match s.repr() {
             ASort::Var(_) if closed => return false,
-            ASort::App(id, _) if names.contains(&id.symbol) => return false,
+            ASort::App(id, _) if names.contains_key(&id.symbol) => return false,
             _ => todo.extend(s.args()),
         }
     }
@@ -483,12 +483,12 @@ fn free_of(names: &[Str], sort: &Sort, closed: bool) -> bool {
 ///
 /// Well-formedness condition requires that sorts in `names` can only appear as `top` symbols.
 ///
-/// * names: the names of the datatypes being defined.
+/// * names: the datatypes being defined, by name (keys only are used).
 /// * top: whether the given sort is a top symbol
 #[cfg(feature = "full-datatypes")]
 #[stack_safe]
 pub(crate) fn wf_sort<D: Dialect>(
-    names: &[Str],
+    names: &HashMap<Str, DatatypeDef>,
     sort: &Sort,
     env: &mut TCEnv<'_, '_, (), D>,
     top: bool,
@@ -503,7 +503,7 @@ pub(crate) fn wf_sort<D: Dialect>(
         true
     } else {
         // otherwise, we know sort name is globally bound.
-        if names.contains(name) && !top {
+        if names.contains_key(name) && !top {
             // now we are checking a sort that is being defined
             // a datatype can only appear as a top symbol
             false
@@ -731,7 +731,7 @@ mod stack_safety {
                 ctx.ensure_logic();
                 let s = deep_array(&mut ctx, 100_000);
                 let mut env = ctx.get_sort_tcenv();
-                let r = wf_sort(&[], &s, &mut env, true);
+                let r = wf_sort(&HashMap::new(), &s, &mut env, true);
                 std::mem::forget(s);
                 r
             })
