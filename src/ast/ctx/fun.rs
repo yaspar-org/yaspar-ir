@@ -22,7 +22,9 @@ use std::collections::HashSet;
 ///
 /// Created via [`Context::build_fun`] or [`Context::build_fun_out_sort`]. The function's
 /// parameter names and sorts are provided at creation time and are available as local variables
-/// inside this context.
+/// inside this context. For generated parameter names beginning with `@` or `.`, use
+/// [`Context::build_fun_with_internal_params`] or
+/// [`Context::build_fun_out_sort_with_internal_params`].
 ///
 /// Build the function body using any [`CheckedApi`] method, then finalize with
 /// [`typed_define_fun`](Self::typed_define_fun), which validates the body sort (against the
@@ -56,6 +58,7 @@ impl<'a, D: Dialect> FunctionContext<'a, D> {
         name: S,
         inputs: T,
         output: Option<Sort>,
+        allow_reserved_parameters: bool,
     ) -> TC<Self>
     where
         T: IntoIterator<Item = (S, Sort)>,
@@ -78,7 +81,9 @@ impl<'a, D: Dialect> FunctionContext<'a, D> {
                 VarBinding(s, id, so)
             })
             .collect::<Vec<_>>();
-        context.meta.check_bindings(&inputs, |v| v.0.clone())?;
+        context
+            .meta
+            .check_bindings_impl(&inputs, |v| v.0.clone(), allow_reserved_parameters)?;
         Ok(Self {
             context,
             name: symbol,
