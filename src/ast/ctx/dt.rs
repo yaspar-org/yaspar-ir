@@ -523,37 +523,53 @@ pub(crate) fn wf_sort<D: Dialect>(
 /// Check the (non-)emptiness of given datatype definitions.
 ///
 /// The well-foundness condition for datatypes requires that datatypes must inductively have a
-/// base case. This is checked by a DFS to detect a base case.
+/// base case: a datatype is inhabited once one of its constructors has only inhabited fields. A
+/// field is inhabited if its sort is a sort parameter, a sort from outside `def_map`, or a
+/// datatype of `def_map` already known to be inhabited.
+///
+/// The inhabited datatypes are computed with a work list. Every constructor counts its fields
+/// whose sort is a datatype of `def_map`; a datatype found inhabited decrements the count of every
+/// field of its sort, and a constructor whose count reaches 0 makes its datatype inhabited.
 ///
 /// Return the name of the empty datatype, if exists.
 ///
-/// The worst-case complexity of this algorithm is `|datatypes|^2 * |constructors|`.
+/// Linear in the size of the definitions: every datatype enters the work list at most once, and
+/// every field is counted and decremented at most once.
 pub(crate) fn check_dt_emptiness<D: Borrow<DatatypeDef>>(def_map: &HashMap<Str, D>) -> Option<Str> {
-    let mut nonempty: HashSet<Str> = HashSet::new();
-    loop {
-        let mut changed = false;
-        for (name, d) in def_map.iter() {
-            if nonempty.contains(name) {
-                continue;
+    // for every constructor, its datatype and its number of fields not known to be inhabited
+    let mut ctors: Vec<(&Str, usize)> = vec![];
+    // for every datatype of `def_map`, the constructors with a field of its sort, once per field
+    let mut uses: HashMap<&Str, Vec<usize>> = HashMap::new();
+    let mut nonempty: HashSet<&Str> = HashSet::new();
+    let mut todo: Vec<&Str> = vec![];
+    for (name, d) in def_map {
+        let def: &DatatypeDef = d.borrow();
+        for ctor in &def.dec.constructors {
+            let c = ctors.len();
+            let mut pending = 0;
+            for x in &ctor.args {
+                // a datatype of `def_map`; any other sort (a sort parameter, a built-in or a
+                // previously declared sort) is inhabited
+                if let ASort::App(id, _) = x.2.repr()
+                    && let Some((dt, _)) = def_map.get_key_value(&id.symbol)
+                {
+                    pending += 1;
+                    uses.entry(dt).or_default().push(c);
+                }
             }
-            let def = d.borrow();
-            let has_base = def.dec.constructors.iter().any(|ctor| {
-                ctor.args.iter().all(|x| match x.2.repr() {
-                    // external/built-in sort, or already-proven datatype
-                    ASort::App(id, _) => {
-                        !def_map.contains_key(&id.symbol) || nonempty.contains(&id.symbol)
-                    }
-                    // a sort parameter, or a built-in sort
-                    ASort::Var(..) | ASort::BitVec(_) | ASort::RegLan => true,
-                })
-            });
-            if has_base {
-                nonempty.insert(name.clone());
-                changed = true;
+            ctors.push((name, pending));
+            if pending == 0 && nonempty.insert(name) {
+                todo.push(name);
             }
         }
-        if !changed {
-            break;
+    }
+    while let Some(dt) = todo.pop() {
+        for &c in uses.get(dt).into_iter().flatten() {
+            let (owner, pending) = &mut ctors[c];
+            *pending -= 1;
+            if *pending == 0 && nonempty.insert(*owner) {
+                todo.push(*owner);
+            }
         }
     }
     def_map
