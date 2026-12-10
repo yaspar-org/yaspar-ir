@@ -318,9 +318,15 @@ impl<D: Dialect> ContextMeta<D> {
 
     /// Check the validity of a given symbol
     pub(crate) fn check_sym_validity(&self, sym: &Str) -> Result<()> {
+        self.check_sym_validity_impl(sym, false)
+    }
+
+    fn check_sym_validity_impl(&self, sym: &Str, allow_reserved_prefix: bool) -> Result<()> {
         self.check_symbol_length(sym)?;
         self.check_sym_chars(sym)?;
-        self.check_reserved_prefix(sym)?;
+        if !allow_reserved_prefix {
+            self.check_reserved_prefix(sym)?;
+        }
         self.check_special_symbols(sym)?;
         self.check_bv_sym(sym)?;
         self.check_is_sym(sym)
@@ -340,8 +346,17 @@ impl<D: Dialect> ContextMeta<D> {
 
     /// Check the names `vars` bind: each must be a valid symbol, and no two the same.
     pub(crate) fn check_bindings<T>(&self, vars: &[T], name: impl Fn(&T) -> Str) -> Result<()> {
+        self.check_bindings_impl(vars, name, false)
+    }
+
+    fn check_bindings_impl<T>(
+        &self,
+        vars: &[T],
+        name: impl Fn(&T) -> Str,
+        allow_reserved_prefix: bool,
+    ) -> Result<()> {
         for v in vars {
-            self.check_sym_validity(&name(v))?;
+            self.check_sym_validity_impl(&name(v), allow_reserved_prefix)?;
         }
         sanitize_bindings(vars, name)
     }
