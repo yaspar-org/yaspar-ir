@@ -387,27 +387,6 @@ impl<Str, So> Sort<Str, So>
 where
     Str: Contains<T = String>,
 {
-    /// The sort `id` applied to `args`; `(_ BitVec n)` is [Sort::BitVec], and `RegLan`
-    /// [Sort::RegLan].
-    pub fn app(id: Identifier<Str>, args: Vec<So>) -> Self {
-        if args.is_empty() {
-            if id.symbol.inner() == BITVEC
-                && let [Index::Numeral(n)] = id.indices.as_slice()
-            {
-                return Sort::BitVec(n.clone());
-            }
-            if id.is_simple(REGLAN) {
-                return Sort::RegLan;
-            }
-        }
-        Sort::App(id, args)
-    }
-}
-
-impl<Str, So> Sort<Str, So>
-where
-    Str: Contains<T = String>,
-{
     /// The name of the sort: `BitVec`, `RegLan`, or the symbol of a sort parameter or an applied
     /// sort.
     pub fn sort_name(&self) -> &str {
@@ -1007,14 +986,17 @@ pub struct PatternArm<Str, T> {
     pub body: T,
 }
 
-/// A definition of sorts; introduced by `declare-sort` or `define-sort`
+/// A definition of sorts; builtin to a theory, or introduced by `declare-sort`, `define-sort`, or
+/// a datatype declaration
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum SortDef<Str, So> {
-    /// Arity; the sort is opaque
+    /// Arity; the sort is builtin and opaque
     Opaque(usize),
     /// Arity; the sort is opaque and declared by users
     OpaqueDeclared(usize),
-    /// The sort is defined in terms of other sorts.
+    /// The sort is builtin and stands for `sort`, e.g. `RegLan` for [Sort::RegLan].
+    TransparentBuiltin { params: Vec<Str>, sort: So },
+    /// The sort is defined by users in terms of other sorts, by `define-sort`.
     Transparent { params: Vec<Str>, sort: So },
     /// The sort is a datatype.
     Datatype(DatatypeDec<Str, So>),
@@ -1025,14 +1007,19 @@ impl<Str, So> SortDef<Str, So> {
     pub fn arity(&self) -> usize {
         match self {
             SortDef::Opaque(n) | SortDef::OpaqueDeclared(n) => *n,
-            SortDef::Transparent { params, .. } => params.len(),
+            SortDef::TransparentBuiltin { params, .. } | SortDef::Transparent { params, .. } => {
+                params.len()
+            }
             SortDef::Datatype(dt) => dt.params.len(),
         }
     }
 
     /// Is a builtin sort
     pub fn is_builtin(&self) -> bool {
-        matches!(self, SortDef::Opaque(_))
+        matches!(
+            self,
+            SortDef::Opaque(_) | SortDef::TransparentBuiltin { .. }
+        )
     }
 
     /// Is a user defined sort

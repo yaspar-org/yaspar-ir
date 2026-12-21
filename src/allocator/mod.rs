@@ -17,7 +17,6 @@
 
 use crate::raw::alg::*;
 use crate::statics::{ARRAY, BOOL, INT, REAL, SET, STRING};
-use crate::traits::Contains;
 use dashu::integer::UBig;
 use paste::paste;
 use yaspar::ast::Keyword;
@@ -90,12 +89,9 @@ pub trait StrAllocator {
 pub trait SortAllocator<Str, So> {
     fn allocate_sort(&mut self, s: Sort<Str, So>) -> So;
 
-    /// The sort `id` applied to `ss`; `(_ BitVec n)` is a bit-vector sort.
-    fn sort(&mut self, id: Identifier<Str>, ss: Vec<So>) -> So
-    where
-        Str: Contains<T = String>,
-    {
-        self.allocate_sort(Sort::app(id, ss))
+    /// The sort `id` applied to `ss`
+    fn sort(&mut self, id: Identifier<Str>, ss: Vec<So>) -> So {
+        self.allocate_sort(Sort::App(id, ss))
     }
 
     /// The sort parameter `s`
@@ -108,7 +104,7 @@ pub trait SortAllocator<Str, So> {
     }
 
     fn sort_n(&mut self, s: Str, ss: Vec<So>) -> So {
-        self.allocate_sort(Sort::App(Identifier::simple(s), ss))
+        self.sort(Identifier::simple(s), ss)
     }
 
     /// The sort `s` applied to its sort parameters `ss`
