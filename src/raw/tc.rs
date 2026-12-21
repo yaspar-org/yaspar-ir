@@ -112,7 +112,8 @@ impl<'a, Local, D: Dialect> TCEnvGen<'a, Local, D> {
                     Err(format!("TC: sort {} is not ground!", s))
                 }
             }
-            SortDef::Transparent { params, sort } => {
+            SortDef::TransparentBuiltin { params, sort }
+            | SortDef::Transparent { params, sort } => {
                 if params.is_empty() {
                     Ok(sort.clone())
                 } else {
@@ -384,8 +385,9 @@ where
                 SortDef::Opaque(_) | SortDef::OpaqueDeclared(_) | SortDef::Datatype(_) => {
                     Ok(env.arena.sort_n(id.symbol, sorts))
                 }
-                SortDef::Transparent { params, sort } => {
-                    // when there sort is transparent, we substitute its definition
+                SortDef::TransparentBuiltin { params, sort }
+                | SortDef::Transparent { params, sort } => {
+                    // when the sort is transparent, we substitute its definition
                     let subst: SortSubst = params
                         .iter()
                         .cloned()

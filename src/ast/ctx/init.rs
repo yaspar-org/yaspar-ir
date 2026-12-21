@@ -294,10 +294,13 @@ impl<D: Dialect> Context<D> {
             SortDef::Opaque(0),
         );
         let reglan_sym = self.allocate_symbol(REGLAN);
-        self.stack
-            .builtins_mut()
-            .sorts
-            .insert(reglan_sym, SortDef::Opaque(0));
+        self.stack.builtins_mut().sorts.insert(
+            reglan_sym,
+            SortDef::TransparentBuiltin {
+                params: vec![],
+                sort: reglan.clone(),
+            },
+        );
 
         let str_unary_sig = Sig::func(vec![string.clone()], int.clone());
         let str_binary_sig = Sig::VarLenFunc(string.clone(), 2, string.clone());
